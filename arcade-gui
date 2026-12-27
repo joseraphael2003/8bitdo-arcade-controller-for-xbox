@@ -1,0 +1,29 @@
+#!/usr/bin/python3 -IB
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'src'))
+try:
+    from PySide6.QtWidgets import QApplication
+except ModuleNotFoundError as error:
+    if error.name.partition('.')[0] != 'PySide6':
+        raise
+    sys.exit('arcade-gui needs PySide6 for the system Python. Install pyside6 (Arch), '
+             'python3-pyside6 (Fedora) or python3-pyside6.qtwidgets (Debian, Ubuntu).')
+
+import device
+import store
+from gui import Window
+from model import Editor
+from photo_pages import LightPage, MappingPage
+from row_pages import ProfilesPage, SocdPage, export
+
+app = QApplication(sys.argv)
+app.setApplicationName('arcade-gui')
+app.setDesktopFileName('arcade-gui')
+editor = Editor()
+window = Window(editor, device, store,
+                [MappingPage(editor), LightPage(editor), SocdPage(editor), ProfilesPage(editor, store)], export)
+window.show()
+window.start()
+raise SystemExit(app.exec())

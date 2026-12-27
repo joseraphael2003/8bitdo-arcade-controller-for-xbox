@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=8BitDo Arcade Controller for Xbox
+Comment=Unofficial configurator: mapping, colours, SOCD and profiles
+Exec=@EXEC@
+Icon=input-gaming
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupWMClass=arcade-gui

@@ -1,0 +1,15 @@
+#!/usr/bin/python3 -IB
+"""Add the app to the current user's application menu, pointing at this folder."""
+import os
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+# Exec quoting: backslash-escape inside double quotes, then escape backslashes again for the file.
+program = str(here.parent / 'arcade-gui').replace('%', '%%')
+for character in '\\"`$':
+    program = program.replace(character, '\\' + character)
+entry = (here / 'arcade-gui.desktop.in').read_text().replace('@EXEC@', '"' + program.replace('\\', '\\\\') + '"')
+folder = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'applications'
+folder.mkdir(parents=True, exist_ok=True)
+(folder / 'arcade-gui.desktop').write_text(entry)
+print(f'Installed {folder / "arcade-gui.desktop"}')
