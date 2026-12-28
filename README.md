@@ -70,6 +70,12 @@ We worked out how the controller stores its settings, and everything we learned 
 - [How we found out](research/README.md): our test recordings and scripts.
 - [What is still unknown](docs/BIBLE.md): current state and open questions.
 
+## Support this project
+
+If this project has helped you in any way, please consider donating!
+
+☕ **[Buy me a coffee](https://buymeacoffee.com/sakuraphael)**
+
 ## More
 
 <details>
