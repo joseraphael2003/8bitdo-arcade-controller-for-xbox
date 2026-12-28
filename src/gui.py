@@ -6,12 +6,13 @@ one thing and closes it again, because games get no input in the meantime.
 import threading
 import time
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QKeySequence, QPainter, QPalette, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 import assets
+import drawings
 import theme
 from record import EMPTY, Unrecognised, decode
 from session import ControllerChanged, guarded_write
@@ -35,15 +36,12 @@ class TabButton(theme.FlatButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         colour = QColor(theme.ACCENT if self.isChecked() else theme.TEXT)
-        text = QRectF(self.rect())
-        image = theme.pixmap(f'XboxWired/tabBar/{self.icon}_{"Selection" if self.isChecked() else "Normal"}.png')
-        if image:
-            width, height = theme.TAB_ICON_SIZE
-            size = image.size().scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio)
-            p.drawPixmap(QRectF((width - size.width()) / 2, (height - size.height()) / 2,
-                                size.width(), size.height()), image, QRectF(image.rect()))
-            text.setTop(height)
-            text.setHeight(24)
+        width, height = theme.TAB_ICON_SIZE
+        ratio = self.devicePixelRatioF()
+        image = theme.scaled_pixmap(f'XboxWired/tabBar/{self.icon}_{"Selection" if self.isChecked() else "Normal"}.png',
+                                    width, height, ratio)
+        p.drawPixmap(QPointF((width - image.width() / ratio) / 2, (height - image.height() / ratio) / 2), image)
+        text = QRectF(0, height, width, 24)
         p.setFont(theme.font(theme.TAB_FONT_SIZE))
         p.setPen(colour)
         p.drawText(text, Qt.AlignmentFlag.AlignCenter, self.text())
@@ -65,7 +63,7 @@ class StatusLabel(QLabel):
 
 
 class UsbPicture(QWidget):
-    """The original's cable with three arrows that fade in and out."""
+    """A cable with three arrows that fade in and out."""
     WIDTH, HEIGHT = 42, 275
 
     def __init__(self, parent):
@@ -93,14 +91,15 @@ class UsbPicture(QWidget):
         scale = min(1, self.height() / self.HEIGHT)
         p.translate((self.width() - self.WIDTH * scale) / 2, self.height() - self.HEIGHT * scale)
         p.scale(scale, scale)
-        cable = theme.pixmap('Home/Home_USB.png')
-        if cable:
-            p.drawPixmap(QRectF(0, 66, 42, 209), cable, QRectF(cable.rect()))
+        ratio = self.devicePixelRatioF()
+
+        def draw(name, x, y, width, height):
+            image = theme.scaled_pixmap(name, width * scale, height * scale, ratio)
+            p.drawPixmap(QRectF(x, y, width, height), image, QRectF(image.rect()))
+        draw('Home/Home_USB.png', 0, 66, 42, 209)
         p.setOpacity(self.fade.currentValue())
         for i in (1, 2, 3):
-            arrow = theme.pixmap(f'Home/Home_USB{i}.png')
-            if arrow:
-                p.drawPixmap(QRectF(5.5, 17 * (i - 1), 31, 17), arrow, QRectF(arrow.rect()))
+            draw(f'Home/Home_USB{i}.png', 5.5, 17 * (i - 1), 31, 17)
 
 
 class ConnectPage(QWidget):
@@ -170,6 +169,10 @@ class Window(QWidget):
             shortcut = QShortcut(QKeySequence(key), self, lambda action=action: self._overlays() or action())
             shortcut.setAutoRepeat(False)  # a held key must not start another job
 
+        self.unofficial = QLabel('Unofficial', self)
+        self.unofficial.setToolTip('Not made or endorsed by 8BitDo or Microsoft')
+        self.unofficial.setStyleSheet(f'color: {theme.DISABLED_TEXT}')
+
         self.connect_page = ConnectPage(self)
         self.connect_page.offline.clicked.connect(self._edit_offline)
         self.connect_page.artwork.clicked.connect(self.ask_artwork)
@@ -211,11 +214,9 @@ class Window(QWidget):
         layout.addWidget(bottom)
 
     def start(self):
-        """Look for the controller, keep watching, and offer the artwork import if there is none."""
+        """Look for the controller and keep watching."""
         self.check()
         self._timer.start()
-        if not assets.ready():
-            self.ask_artwork()
 
     # Display
 
@@ -238,6 +239,7 @@ class Window(QWidget):
             button.setVisible(name in view.actions)
         self.factory_button.setEnabled(view.factory)
         self.sync_button.setEnabled(view.sync)
+        self.unofficial.setFont(theme.font(14))
         self._arrange_bottom()
 
     def _arrange_bottom(self):
@@ -253,6 +255,8 @@ class Window(QWidget):
             self.status.setGeometry(50, 0, beside, height)
         else:
             self.status.setGeometry(50, height, room, self.bottom.height() - height)
+        self.unofficial.adjustSize()
+        self.unofficial.move(self.width() - self.unofficial.width() - 16, 12)
 
     def resizeEvent(self, event):
         self._arrange_bottom()
@@ -407,19 +411,19 @@ class Window(QWidget):
 
     def _profile_prompt(self):
         overlay = theme.Overlay(self)
+        room = QSize(610, 464).boundedTo(self.size() - QSize(80, 170))
+        ratio = self.devicePixelRatioF()
         image = theme.pixmap('XboxWired/statusBar/Hitbox_Tisp.png')
         if image:
             # The top seventh only holds the original's own sentence; the card's text replaces it.
             image = image.copy(0, image.height() // 7, image.width(), image.height() * 6 // 7)
-            picture = QLabel()
-            room = QSize(610, 464).boundedTo(self.size() - QSize(80, 170))
-            ratio = self.devicePixelRatioF()
             image = image.scaled(room * ratio, Qt.AspectRatioMode.KeepAspectRatio,
                                  Qt.TransformationMode.SmoothTransformation)
             image.setDevicePixelRatio(ratio)
-            picture.setPixmap(image)
         else:
-            picture = None
+            image = theme.scaled_pixmap(drawings.PROMPT, room.width(), room.height(), ratio)
+        picture = QLabel()
+        picture.setPixmap(image)
         self._fill_card(overlay, picture, 'Press the profile button to turn the profile on', ('OK', overlay.cancel))
 
     def _fill_card(self, overlay, picture, text, *buttons, selectable=False):
@@ -467,9 +471,9 @@ class Window(QWidget):
         def done(answer):
             if answer == 'choose':
                 self._import_artwork()
-        theme.ask(self, 'Artwork', "The original pictures and font are not part of this app. Choose your own "
-                  "copy of Ultimate Software X (.appxbundle or .appx) to use them, or go on without.",
-                  (('choose', 'Choose file…'), ('skip', 'Skip')), on_done=done).keep = True
+        theme.ask(self, 'Artwork', "This app has its own pictures. To use the original ones and their font instead, choose "
+                  "your own copy of Ultimate Software X (.appxbundle or .appx).",
+                  (('choose', 'Choose file…'), ('skip', 'Cancel')), on_done=done).keep = True
 
     def _import_artwork(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Choose the Ultimate Software X package', '',

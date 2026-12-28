@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 import assets
+import drawings
 
 # Colours (RGB / hex)
 BG = '#171717'
@@ -85,6 +86,8 @@ ROW_RADIUS = 12
 ROW_STEP = 72
 ROW_FONT_SIZE = 20
 
+_FONT = Path(__file__).resolve().parents[1] / 'fonts' / 'BarlowSemiCondensed-Medium.ttf'
+
 _font_id = -1
 _font_family = None
 _pixmap_cache = {}
@@ -92,21 +95,21 @@ _scaled_pixmap_cache = {}
 
 
 def load_font():
-    """Load GT Pressura Pro from the imported artwork, or fall back to the system font."""
+    """Load the imported artwork's font, else the bundled one, else use the system font."""
     global _font_id, _font_family
     if _font_family is not None:
         return _font_family
 
-    ttf = assets.path('GT.ttf')
-    if ttf.is_file():
-        loaded_id = QFontDatabase.addApplicationFont(str(ttf))
-        if loaded_id >= 0:
-            families = QFontDatabase.applicationFontFamilies(loaded_id)
-            if families:
-                _font_id = loaded_id
-                _font_family = families[0]
-                return _font_family
-            QFontDatabase.removeApplicationFont(loaded_id)
+    for ttf in (assets.path('GT.ttf'), _FONT):
+        loaded_id = QFontDatabase.addApplicationFont(str(ttf)) if ttf.is_file() else -1
+        if loaded_id < 0:
+            continue
+        families = QFontDatabase.applicationFontFamilies(loaded_id)
+        if families:
+            _font_id = loaded_id
+            _font_family = families[0]
+            return _font_family
+        QFontDatabase.removeApplicationFont(loaded_id)
 
     app = QApplication.instance()
     _font_family = app.font().family() if app is not None else QFont().family()
@@ -121,7 +124,7 @@ def font(size, bold=False):
 
 
 def pixmap(name):
-    """Return a cached QPixmap for an artwork path under assets/, or None."""
+    """Return the cached imported picture at a path under assets/, or None."""
     if name in _pixmap_cache:
         return _pixmap_cache[name]
     file_path = assets.path(name)
@@ -132,17 +135,23 @@ def pixmap(name):
 
 
 def scaled_pixmap(name, width, height, dpr=1.0):
-    """Return a smoothly scaled QPixmap sized for physical pixels; only the latest size is cached."""
-    pm = pixmap(name)
-    if pm is None:
-        return None
+    """Return the imported picture, or our own drawing of it, sized for physical pixels.
+
+    None if there is neither. Only the latest size is cached.
+    """
     pw = max(1, int(round(width * dpr)))
     ph = max(1, int(round(height * dpr)))
     size, cached = _scaled_pixmap_cache.get(name, (None, None))
     if size == (pw, ph, dpr):
         return cached
-    scaled = pm.scaled(pw, ph, Qt.AspectRatioMode.KeepAspectRatio,
-                       Qt.TransformationMode.SmoothTransformation)
+    pm = pixmap(name)
+    if pm is None:
+        scaled = drawings.render(name, pw, ph, font)
+        if scaled is None:
+            return None
+    else:
+        scaled = pm.scaled(pw, ph, Qt.AspectRatioMode.KeepAspectRatio,
+                           Qt.TransformationMode.SmoothTransformation)
     scaled.setDevicePixelRatio(dpr)
     _scaled_pixmap_cache[name] = (pw, ph, dpr), scaled
     return scaled

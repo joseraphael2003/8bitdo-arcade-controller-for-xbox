@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QWidget
 
+import drawings
 from model import Editor
 import photo_pages
 from record import Record
@@ -68,6 +69,13 @@ class PhotoPagesTest(unittest.TestCase):
         self.assertIsNone(editor.record.mapping['P1'])
         self.assertFalse(ov.dismissed)
         ov.dismiss()
+
+    def test_every_target_has_a_picture_without_imported_artwork(self):
+        names = [icon for icon, _ in photo_pages._EXTRA_CODES.values()]
+        for name in (*names, *photo_pages._PICKER_ORDER):
+            for prefix in ('mapping_', 'settingMapping/settingMapping_'):
+                picture = f'XboxWired/mapping/{prefix}{name}.png'
+                self.assertIsNotNone(drawings.render(picture, 36, 36, theme.font), picture)
 
     def test_held_unknown_code_is_shown_and_kept(self):
         editor = Editor()

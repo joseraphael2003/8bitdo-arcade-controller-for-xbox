@@ -24,18 +24,18 @@ import theme
 
 _BACKUP_NS_RE = re.compile(r'record-(\d+)\.bin$')
 
+# mode, title, the original's two result icons, our result icon for each axis, explanation
 _SOCD_ROWS = (
-    (0, 'Default', 'Null', 'Null', 'N', 'N',
+    (0, 'Default', ('Null', 'Null'), ('Null', 'Null'),
      'Up + Down sends neither. Left + Right sends neither.'),
-    (1, 'Absolute Up Priority', 'Up', 'Null', '↑', 'N',
+    (1, 'Absolute Up Priority', ('Up', 'Null'), ('Up', 'Null'),
      'Up + Down sends Up. Left + Right sends neither.'),
-    (2, 'Last Input Priority', 'Down', 'Right', '↓', '→',
-     'While holding opposite directions, the key pressed last wins on both axes. '
-     'The original icon suggests fixed directions.'),
-    (3, 'First Input Priority', 'Up', 'Left', '↑', '←',
-     'While holding opposite directions, the key pressed first wins on both axes. '
-     'The original icon suggests fixed directions.'),
+    (2, 'Last Input Priority', ('Down', 'Right'), ('2nd', '2nd'),
+     'While holding opposite directions, the key pressed last wins on both axes.'),
+    (3, 'First Input Priority', ('Up', 'Left'), ('1st', '1st'),
+     'While holding opposite directions, the key pressed first wins on both axes.'),
 )
+_ARROWS_NOTE = " The original's arrows suggest fixed directions."
 
 
 def _paint_row_surface(painter, rect, selected=False, hovered=False, focused=False):
@@ -222,40 +222,37 @@ class _PillButton(theme.FlatButton):
 
 
 class _SocdRowButton(theme.ActionButton):
-    def __init__(self, mode, title, up_icon, lr_icon, up_glyph, lr_glyph, tooltip, parent=None):
+    def __init__(self, mode, title, original_icons, own_icons, explanation, parent=None):
         super().__init__(parent)
         self.mode = mode
         self._title = title
-        self._up_icon = up_icon
-        self._lr_icon = lr_icon
-        self._up_glyph = up_glyph
-        self._lr_glyph = lr_glyph
+        self._original_icons = original_icons
+        self._own_icons = own_icons
+        self._explanation = explanation
         self._selected = False
 
         self.setFixedHeight(theme.ROW_HEIGHT)
         self.setMaximumWidth(theme.ROW_WIDTH)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setToolTip(tooltip)
-        self.setAccessibleName(f'{title} SOCD mode. {tooltip}')
+        self.setAccessibleName(f'{title} SOCD mode. {explanation}')
+
+    def _icons(self):
+        imported = theme.pixmap('XboxWired/socd/Up_Normal.png') is not None
+        return self._original_icons if imported else self._own_icons
 
     def set_selected(self, selected):
         self._selected = selected
+        misleading = self._icons() != self._own_icons
+        self.setToolTip(self._explanation + (_ARROWS_NOTE if misleading else ''))
         self.update()
 
-    def _draw_icon(self, painter, asset, cx, cy, w, h, fallback_text, opacity=1.0):
+    def _draw_icon(self, painter, asset, cx, cy, w, h, opacity):
         dpr = painter.device().devicePixelRatioF() if painter.device() is not None else 1.0
         pm = theme.scaled_pixmap(f'XboxWired/socd/{asset}.png', w, h, dpr)
-        if pm is not None:
-            lw, lh = pm.width() / dpr, pm.height() / dpr
-            painter.setOpacity(opacity)
-            painter.drawPixmap(QRectF(cx - lw / 2, cy - lh / 2, lw, lh).topLeft(), pm)
-            painter.setOpacity(1.0)
-        else:
-            painter.setOpacity(opacity)
-            painter.setPen(QColor(theme.WHITE if self._selected else theme.TEXT))
-            painter.setFont(theme.font(16, bold=len(fallback_text) <= 2))
-            painter.drawText(QRectF(cx - w / 2, cy - h / 2, w, h), Qt.AlignmentFlag.AlignCenter, fallback_text)
-            painter.setOpacity(1.0)
+        lw, lh = pm.width() / dpr, pm.height() / dpr
+        painter.setOpacity(opacity)
+        painter.drawPixmap(QRectF(cx - lw / 2, cy - lh / 2, lw, lh).topLeft(), pm)
+        painter.setOpacity(1.0)
 
     def paintEvent(self, _event):
         p = QPainter(self)
@@ -286,13 +283,14 @@ class _SocdRowButton(theme.ActionButton):
 
         icon_opacity = 1.0 if (active and self.isEnabled()) else (0.45 if not self.isEnabled() else 0.65)
         center = rect.width() / 2
-        for dx, asset, w, h, fb in (
-            (0, 'Up_Down', 105, 25, '↑ + ↓ ='),
-            (100, f'{self._up_icon}_{state}', 36, 36, self._up_glyph),
-            (250, 'Left_Right', 105, 25, '← + → ='),
-            (350, f'{self._lr_icon}_{state}', 36, 36, self._lr_glyph),
+        up_down, left_right = self._icons()
+        for dx, asset, w, h in (
+            (0, 'Up_Down', 105, 25),
+            (100, f'{up_down}_{state}', 36, 36),
+            (250, 'Left_Right', 105, 25),
+            (350, f'{left_right}_{state}', 36, 36),
         ):
-            self._draw_icon(p, asset, center + dx * scale, cy, w * scale, h * scale, fb, icon_opacity)
+            self._draw_icon(p, asset, center + dx * scale, cy, w * scale, h * scale, icon_opacity)
         p.end()
 
 
@@ -315,8 +313,9 @@ class SocdPage(QWidget):
         layout.setSpacing(8)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
-        for mode, title, up_icon, lr_icon, up_glyph, lr_glyph, tip in _SOCD_ROWS:
-            btn = _SocdRowButton(mode, title, up_icon, lr_icon, up_glyph, lr_glyph, tip, container)
+        for row in _SOCD_ROWS:
+            mode = row[0]
+            btn = _SocdRowButton(*row, container)
             btn.clicked.connect(lambda _=False, m=mode: self._select(m))
             layout.addWidget(btn)
             self._rows[mode] = btn

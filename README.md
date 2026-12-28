@@ -80,7 +80,7 @@ To undo a change, open **Profiles → Backups**, load one and sync. **Factory Se
 
 ## The original app's pictures
 
-8BitDo's artwork is not included, because it is theirs. If you already have the Ultimate Software X package file (`.appxbundle`), the app can import its pictures and font for your own use. You do not need it: everything works without.
+The app's pictures are our own drawings. 8BitDo's artwork is not included, because it is theirs. If you already have the Ultimate Software X package file (`.appxbundle`), the app can import its pictures and font for your own use. Click **Artwork…** on the Profiles page. You do not need it: everything works without.
 
 ## Remove
 
@@ -101,4 +101,4 @@ Reports from other controllers, firmware versions and distributions are the most
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled font, Barlow Semi Condensed, is under the [SIL Open Font License](fonts/OFL.txt).

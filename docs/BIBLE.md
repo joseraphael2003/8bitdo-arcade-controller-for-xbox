@@ -43,7 +43,7 @@ Python standard library plus system `libusb`; the GUI also needs PySide6. Tests,
 - `src/settings.py`: the `name=value` form of single settings.
 - `arcadectl` / `src/cli.py`: `dump`, `set`, `write` use the controller; `show` and `plan` never do. `set` reads the record, changes only what is named (starting from the app's defaults if the profile is empty), and only previews without `--save`. `-v` prints the configuration packets, not status or gameplay reports. `plan` is a preview: a real write keeps the controller's current on/off byte.
 - `arcade-gui` / `src/gui.py`: window, presence check once a second (reads `/sys` only) and one worker thread for jobs. It reads once per connection, on Refresh and as part of a sync; it never polls the controller.
-- `src/model.py`: what is being edited and which status and buttons to show; no Qt. `src/photo_pages.py`, `src/row_pages.py`: the four pages. `src/theme.py`: colours, buttons and cards.
+- `src/model.py`: what is being edited and which status and buttons to show; no Qt. `src/photo_pages.py`, `src/row_pages.py`: the four pages. `src/theme.py`: colours, buttons and cards. `src/drawings.py`: our own pictures, used unless the original's were imported. `fonts/`: Barlow Semi Condensed, under the SIL Open Font License.
 - `src/assets.py`: copies the original's artwork and font from the user's own app package to `~/.local/share/arcadectl/assets/`. They belong to 8BitDo and must never enter this project. Everything works without them.
 - `packaging/`: the udev rule, and `install-launcher`, which adds the app to the user's menu. The entry holds this folder's full path, so run it again if the project moves.
 

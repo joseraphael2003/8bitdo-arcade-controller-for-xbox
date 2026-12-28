@@ -1,7 +1,7 @@
-"""Mapping and Light pages rendered over the leverless controller photo."""
+"""Mapping and Light pages rendered over a picture of the leverless controller."""
 import re
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -10,14 +10,12 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QVBoxLayout,
     QWidget,
 )
 
+import drawings
 from settings import COLOUR_KEYS
 import theme
-
-_PHOTO_ASSET = 'XboxWired/mapping/Mapping_bg_81jb.png'
 
 # Extra mapping codes documented in docs/PROTOCOL.md (untested on hardware).
 _EXTRA_CODES = {
@@ -33,14 +31,6 @@ _EXTRA_CODES = {
     0x8000004: ('RS_Left', 'RS Left'),
     0x8000008: ('RS_Right', 'RS Right'),
 }
-
-# Fallback pill shapes (cx, cy, w, h, rotation_deg) for the 4 non-lit keys without artwork.
-_FALLBACK_EXTRA_KEYS = (
-    (475, 167, 46, 28, 12),   # P1
-    (522, 180, 46, 28, -12),  # LSB
-    (488, 370, 28, 48, 15),   # P2
-    (590, 340, 46, 28, -28),  # RSB
-)
 
 _PICKER_ORDER = (
     'A', 'B', 'X', 'Y', 'LB', 'LT',
@@ -86,11 +76,6 @@ _LIGHT_KEYS = {
 }
 
 _HEX_RE = re.compile(r'^#?([0-9a-fA-F]{6})$')
-_SHORT_TEXT = {
-    'Up': '↑', 'Down': '↓', 'Left': '←', 'Right': '→',
-    'Null': 'N', 'View': 'V', 'Menu': 'M',
-}
-
 
 def _target_info(target):
     """Return (icon_name_or_None, display_label, is_untested) for a mapping value."""
@@ -113,23 +98,6 @@ def _draw_label_text(painter, rect, text, color, pixel_size):
     painter.setFont(f)
     painter.setPen(QColor(color))
     painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
-
-
-def _draw_controller_outline(painter, rect):
-    """Fallback controller body drawn when 8BitDo artwork has not been imported."""
-    painter.save()
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    body = rect.adjusted(rect.width() * 0.04, rect.height() * 0.08,
-                         -rect.width() * 0.04, -rect.height() * 0.08)
-    painter.setPen(QPen(QColor(theme.LEADER_COLOR), 2))
-    painter.setBrush(QColor('#1E1E1E'))
-    painter.drawRoundedRect(body, 14, 14)
-
-    # Top bezel line
-    bezel_y = body.top() + body.height() * 0.14
-    painter.setPen(QPen(QColor('#353535'), 1))
-    painter.drawLine(QPointF(body.left() + 8, bezel_y), QPointF(body.right() - 8, bezel_y))
-    painter.restore()
 
 
 class _PhotoPage(QWidget):
@@ -161,19 +129,11 @@ class _PhotoPage(QWidget):
     def _paint_photo(self, painter):
         rect = self._photo_rect()
         dpr = painter.device().devicePixelRatioF() if painter.device() is not None else 1.0
-        pm = theme.scaled_pixmap(_PHOTO_ASSET, rect.width(), rect.height(), dpr)
-        if pm is not None:
-            logical_w = pm.width() / dpr
-            logical_h = pm.height() / dpr
-            dst = QRectF(
-                rect.left() + (rect.width() - logical_w) / 2,
-                rect.top() + (rect.height() - logical_h) / 2,
-                logical_w,
-                logical_h,
-            )
-            painter.drawPixmap(dst.topLeft(), pm)
-        else:
-            _draw_controller_outline(painter, rect)
+        pm = theme.scaled_pixmap(drawings.CONTROLLER, rect.width(), rect.height(), dpr)
+        logical_w = pm.width() / dpr
+        logical_h = pm.height() / dpr
+        painter.drawPixmap(QPointF(rect.left() + (rect.width() - logical_w) / 2,
+                                   rect.top() + (rect.height() - logical_h) / 2), pm)
 
     def refresh(self, editor, view):
         self._editor = editor
@@ -255,7 +215,7 @@ class _MappingLabelButton(theme.FlatButton):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         rect = QRectF(self.rect())
 
-        icon_name, label, untested = _target_info(self._target)
+        icon_name, label, _ = _target_info(self._target)
         dpr = p.device().devicePixelRatioF() if p.device() is not None else 1.0
         asset = f'XboxWired/mapping/mapping_{icon_name}.png' if icon_name else None
         pm = theme.scaled_pixmap(asset, rect.width(), rect.height(), dpr) if asset else None
@@ -270,16 +230,11 @@ class _MappingLabelButton(theme.FlatButton):
             lw, lh = pm.width() / dpr, pm.height() / dpr
             p.drawPixmap(QPointF((rect.width() - lw) / 2, (rect.height() - lh) / 2), pm)
             p.setOpacity(1.0)
-        else:
-            bg = QColor('#3B3120') if untested else QColor(theme.CARD_BG)
-            fg = QColor('#F5C451') if untested else (
-                QColor(theme.WHITE) if self.isEnabled() else QColor(theme.DISABLED_TEXT)
-            )
+        else:  # a code nobody has named
             p.setPen(QPen(QColor(theme.LEADER_COLOR), 1))
-            p.setBrush(bg)
+            p.setBrush(QColor('#3B3120'))
             p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 6, 6)
-            short = _SHORT_TEXT.get(label, label)
-            _draw_label_text(p, rect.adjusted(2, 2, -2, -2), short, fg, rect.height() * 0.44)
+            _draw_label_text(p, rect.adjusted(2, 2, -2, -2), label, '#F5C451', rect.height() * 0.44)
 
         if self.hasFocus() and self.isEnabled():
             p.setPen(QPen(QColor(theme.WHITE), 2))
@@ -312,20 +267,11 @@ class _PickerTile(theme.FlatButton):
             p.fillRect(rect, QColor(theme.ROW_SELECTED))
         elif self._hovered and self.isEnabled():
             p.fillRect(rect, QColor(theme.BUTTON_HOVER))
-        elif pm is None:
-            p.fillRect(rect, QColor('#1D1D1D'))
 
-        if pm is not None:
-            p.setOpacity(1.0 if self.isEnabled() else 0.35)
-            lw, lh = pm.width() / dpr, pm.height() / dpr
-            p.drawPixmap(QPointF((rect.width() - lw) / 2, (rect.height() - lh) / 2), pm)
-            p.setOpacity(1.0)
-        else:
-            fg = theme.WHITE if self.isEnabled() else theme.DISABLED_TEXT
-            label = self.target_name
-            if label in ('Up', 'Down', 'Left', 'Right'):
-                label = _SHORT_TEXT[label]
-            _draw_label_text(p, rect.adjusted(3, 0, -3, 0), label, fg, 16)
+        p.setOpacity(1.0 if self.isEnabled() else 0.35)
+        lw, lh = pm.width() / dpr, pm.height() / dpr
+        p.drawPixmap(QPointF((rect.width() - lw) / 2, (rect.height() - lh) / 2), pm)
+        p.setOpacity(1.0)
 
         if self.hasFocus() and self.isEnabled():
             p.setPen(QPen(QColor(theme.WHITE), 2))
@@ -432,29 +378,6 @@ class MappingPage(_PhotoPage):
         self._paint_photo(p)
 
         scale, ox, oy = self._transform()
-        if theme.pixmap(_PHOTO_ASSET) is None:
-            # Map the Light key circles into the Mapping photo box so lines land on keys.
-            lw, lh = theme.LIGHT_PHOTO_BOX
-            l_dx, l_dy = theme.LIGHT_PAGE_SIZE
-            l_px = (l_dx - lw) / 2
-            l_py = (l_dy - lh) / 2 + theme.LIGHT_PHOTO_OFFSET_Y
-            m_rect = self._photo_rect()
-            sx = m_rect.width() / lw
-            sy = m_rect.height() / lh
-            p.setPen(QPen(QColor('#3A3A3A'), 1))
-            p.setBrush(QColor('#242424'))
-            for _k, (lx, ly, d) in _LIGHT_KEYS.items():
-                mx = m_rect.left() + (lx - l_px) * sx
-                my = m_rect.top() + (ly - l_py) * sy
-                p.drawEllipse(QRectF(mx, my, d * sx, d * sy))
-            for cx, cy, pw, ph, angle in _FALLBACK_EXTRA_KEYS:
-                p.save()
-                p.translate(ox + cx * scale, oy + cy * scale)
-                p.rotate(angle)
-                p.drawRoundedRect(QRectF(-pw * scale / 2, -ph * scale / 2, pw * scale, ph * scale),
-                                  12 * scale, 12 * scale)
-                p.restore()
-
         pen = QPen(QColor(theme.LEADER_COLOR), max(1.0, theme.LEADER_WIDTH * scale))
         p.setPen(pen)
         for _name, _side, pts in _LEADER_LINES:
@@ -491,15 +414,10 @@ class _LightKeyButton(theme.FlatButton):
             p.setBrush(theme.HOVER_TINT)
             p.drawEllipse(ring_rect)
 
-        if theme.pixmap(_PHOTO_ASSET) is None:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor('#141414'))
+        if self._rgb != (0, 0, 0) and theme.pixmap(drawings.CONTROLLER) is None:
+            p.setPen(QPen(QColor(*self._rgb, 90), 3 * theme.LIGHT_RING_WIDTH))  # a soft glow
+            p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(ring_rect)
-            small = rect.width() < 42
-            inset = 3 if small else 6
-            _draw_label_text(p, ring_rect.adjusted(inset, inset, -inset, -inset),
-                             _SHORT_TEXT.get(self.key_name, self.key_name) if small else self.key_name,
-                             theme.TEXT, rect.height() * (0.34 if small else 0.21))
 
         if self._rgb == (0, 0, 0):
             pen = QPen(QColor(theme.LEADER_COLOR), theme.LIGHT_RING_WIDTH, Qt.PenStyle.DashLine)
