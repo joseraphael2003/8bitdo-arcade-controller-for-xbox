@@ -1,6 +1,6 @@
 # Project state
 
-**Last reviewed: 2026-12-28 · Version 0.1.0, not released · App and command line proven on one real controller over USB**
+**Last reviewed: 2026-12-28 · [Version 0.1.0](https://github.com/joseraphael2003/8bitdo-arcade-controller-for-xbox/releases/tag/v0.1.0), pre-release · App and command line proven on one real controller over USB**
 
 `arcadectl` configures the 8BitDo Arcade Controller for Xbox (`2dc8:202c`) natively on Linux. `arcade-gui` is the app, `arcadectl` the command line. Both find, lock and open the controller themselves, without `sudo`, through a udev rule. The protocol is in [PROTOCOL.md](PROTOCOL.md), and the evidence and method in [research](../research/README.md).
 
