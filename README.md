@@ -62,6 +62,14 @@ Now open **8BitDo Arcade Controller for Xbox** from your menu. Keep the download
 
 We have only tested one controller, on CachyOS. Please [tell us how it went](../../issues), even if everything worked.
 
+## Our research
+
+We worked out how the controller stores its settings, and everything we learned is here for anyone to use or build on:
+
+- [How it works](docs/PROTOCOL.md): the commands, settings layout and button codes.
+- [How we found out](research/README.md): our test recordings and scripts.
+- [What is still unknown](docs/BIBLE.md): current state and open questions.
+
 ## More
 
 <details>
@@ -102,7 +110,7 @@ Then delete the downloaded folder. Your backups and profiles stay in `~/.local/s
 
 - The controller's USB ID is `2dc8:202c`. The access rule lets programs you run while logged in talk to this controller model only, and needs `systemd-logind`.
 - The code can read, write and save the profile. It has no firmware update function.
-- [How the controller's protocol works](docs/PROTOCOL.md), [project state and code overview](docs/BIBLE.md), and [recordings and research](research/README.md).
+- The [code overview](docs/BIBLE.md) says what each file does.
 - Tests need no controller: `python3 -B -m unittest discover -s tests`. Debian and Ubuntu also need `python3-pyside6.qttest`.
 
 </details>
