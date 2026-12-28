@@ -4,6 +4,8 @@
 
 `arcadectl` configures the 8BitDo Arcade Controller for Xbox (`2dc8:202c`) natively on Linux. `arcade-gui` is the app, `arcadectl` the command line. Both find, lock and open the controller themselves, without `sudo`, through a udev rule. The protocol is in [PROTOCOL.md](PROTOCOL.md), and the evidence and method in [research](../research/README.md).
 
+**Status: mostly done.** Everything planned for this controller works, and no further work is scheduled. The developer has only this one controller, so what comes next depends on [reports from others](https://github.com/joseraphael2003/8bitdo-arcade-controller-for-xbox/issues).
+
 ## Keeping this file true
 
 Read this before starting work. It describes the project as it is now; it is not a specification or a log. Evidence outranks this document.
@@ -14,11 +16,12 @@ Read this before starting work. It describes the project as it is now; it is not
 
 ## Confirmed on hardware
 
-One controller, device revision 1.01, on CachyOS, 2026-12-22 to 2026-12-27:
+One controller, device revision 1.01, on CachyOS, 2026-12-22 to 2026-12-28:
 
 - Read, write, save and clear. A saved profile survives unplugging and a full power-off.
 - Mapping P1, P2, LSB and RSB; all 12 key colours; all four SOCD modes.
 - In the app: syncing each kind of change, loading a profile and a backup, unplugging with unsaved changes, and Factory Setting followed by a byte-for-byte restore. `xpad` came back every time.
+- Version 0.1.0's code from a fresh download, set up with the README's steps (Git and PySide6 were already installed): first start without saved data, Factory Setting, a new setup, and restoring a backup byte for byte.
 
 **Input reports only flow while a program has the gamepad open**, so a passive USB recording stays empty otherwise. A job in the app also closes the gamepad for programs that had it open; they must open it again.
 
@@ -33,7 +36,7 @@ Firmware updates are out of scope.
 
 ## Code
 
-Python standard library plus system `libusb`; the GUI also needs PySide6. Tests, no hardware needed: `python3 -B -m unittest discover -s tests` (Debian and Ubuntu also need `python3-pyside6.qttest`).
+Python standard library plus system `libusb`; the GUI also needs PySide6. Tests, no hardware needed: `python3 -B -m unittest discover -s tests` (Debian and Ubuntu also need `python3-pyside6.qttest`). GitHub runs them on Debian 13 and Fedora 44 for every push.
 
 - `src/record.py`: record codec. `seal()` fills in the CRC the way the firmware does. `decode()` returns `None` only for all zeros after byte `0x02`; data it cannot interpret raises `Unrecognised`, and a mapping code without a name is kept as its number.
 - `src/session.py`: read, write, save and the guards. Distinct exceptions tell "nothing written", "controller changed", "not saved" and "result unknown" apart. Takes any link object, so tests use a simulated controller. The simulation buffers unsaved writes and fills in the CRC, as the real controller does.
